@@ -1,13 +1,15 @@
 # Survey App
 
-A simple SwiftUI app for surveys using MVVM architecture, Async/Await, and Combine. This app allows users to navigate through survey questions, submit answers, and view submission results.
+A simple SwiftUI app for surveys using MVVM architecture and Swift 6 concurrency. This app allows users to navigate through survey questions, submit answers, and view submission results.
 
 ## Implemented Features
 
 - **MVVM Architecture:** Organized code structure using Model-View-ViewModel architecture.
-- **Async/Await and Combine:** Leveraging modern Swift features for asynchronous programming.
-- **Unit Tests:** Comprehensive unit tests for ViewModel logic and SurveyService integration.
+- **Swift 6 Concurrency:** Modern async/await patterns throughout the codebase.
+- **Strict Concurrency Checking:** Full compliance with Swift 6's Sendable protocol and @MainActor annotations.
+- **Unit Tests:** Comprehensive async unit tests for ViewModel logic and SurveyService integration.
 - **UI Tests:** End-to-end UI tests to ensure a smooth user experience.
+- **Error Handling:** Improved error handling with user-facing error messages.
 
 ## Requirements
 
@@ -20,7 +22,9 @@ The development of this app was guided by the following requirements:
 
 ### Asynchronous Programming
 
-- Implement asynchronous programming using Async/Await and Combine.
+- Implement asynchronous programming using Swift 6's async/await concurrency model.
+- Utilize @MainActor for thread-safe UI updates.
+- Apply Sendable protocol for safe cross-concurrency data sharing.
 
 ### Testing
 
@@ -53,6 +57,16 @@ The development of this app was guided by the following requirements:
 ## Contributing
 
 Feel free to contribute by opening issues or submitting pull requests.
+
+## Swift 6 Modernization
+
+This app has been modernized to use Swift 6 concurrency features:
+
+- **Removed Combine dependency:** Replaced all Combine publishers with async/await patterns
+- **@MainActor annotations:** Ensures all UI updates happen on the main thread
+- **Sendable compliance:** All model types and protocols are Sendable for safe concurrency
+- **Modern async tests:** All tests use async/await instead of expectations and delays
+- **Cleaner error handling:** Simplified error propagation with try/catch blocks
 
 ## License
 

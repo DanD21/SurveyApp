@@ -6,73 +6,49 @@
 //
 
 import XCTest
-import Combine
 @testable import SurveyApp
 
-class SurveyViewModelTests: XCTestCase {
-    func testFetchQuestions() {
+@MainActor
+final class SurveyViewModelTests: XCTestCase {
+    func testFetchQuestions() async {
         // Given
         let mockService = MockSurveyService()
         let viewModel = SurveyViewModel(surveyService: mockService)
 
-        // Create an expectation
-        let expectation = expectation(description: "Fetch questions expectation")
-
         // When
-        viewModel.fetchQuestions()
+        await viewModel.fetchQuestions()
 
         // Then
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            XCTAssertEqual(viewModel.questions.count, 2, "Expected 2 questions")
-            expectation.fulfill()
-        }
-
-        // Wait for the expectation
-        waitForExpectations(timeout: 3)
+        XCTAssertEqual(viewModel.questions.count, 2, "Expected 2 questions")
+        XCTAssertEqual(viewModel.questions[0].question, "Mock Question 1")
+        XCTAssertEqual(viewModel.questions[1].question, "Mock Question 2")
     }
 
-    func testSubmitAnswer() {
+    func testSubmitAnswer() async {
         // Given
         let mockService = MockSurveyService()
         let viewModel = SurveyViewModel(surveyService: mockService)
+
+        // Wait for initial fetch to complete
+        await viewModel.fetchQuestions()
+
         viewModel.currentAnswer = "Test Answer"
 
-        // Create an expectation
-        let expectation = expectation(description: "Submit answer expectation")
-
-        // Define retry logic
-        var retryCount = 0
-        let maxRetries = 3 // Adjust as needed
-
-        func submitAnswerWithRetry() {
-            viewModel.submitAnswer()
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                if viewModel.successfulSubmissionCount == 1 {
-                    // Success, fulfill the expectation
-                    expectation.fulfill()
-                } else if retryCount < maxRetries {
-                    // Retry if needed
-                    retryCount += 1
-                    submitAnswerWithRetry()
-                } else {
-                    // Exceeded max retries, fail the test
-                    XCTFail("Exceeded max retries for submitting answer")
-                    expectation.fulfill()
-                }
-            }
-        }
-
         // When
-        submitAnswerWithRetry()
+        await viewModel.submitAnswer()
 
-        // Wait for the expectation
-        waitForExpectations(timeout: 10)
+        // Then
+        XCTAssertEqual(viewModel.successfulSubmissionCount, 1, "Expected 1 successful submission")
+        XCTAssertEqual(viewModel.submitResult, .success, "Expected success result")
+        XCTAssertTrue(viewModel.isCurrentQuestionSubmitted, "Expected current question to be marked as submitted")
     }
-    
-    func testMoveToNextQuestion() {
+
+    func testMoveToNextQuestion() async {
         // Given
         let viewModel = SurveyViewModel(surveyService: MockSurveyService())
+
+        // Wait for initial fetch
+        await viewModel.fetchQuestions()
 
         // When
         viewModel.moveToNextQuestion()
@@ -81,9 +57,13 @@ class SurveyViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.currentQuestionIndex, 1, "Expected to move to the next question")
     }
 
-    func testMoveToPreviousQuestion() {
+    func testMoveToPreviousQuestion() async {
         // Given
         let viewModel = SurveyViewModel(surveyService: MockSurveyService())
+
+        // Wait for initial fetch
+        await viewModel.fetchQuestions()
+
         viewModel.moveToNextQuestion()
 
         // When
@@ -92,11 +72,17 @@ class SurveyViewModelTests: XCTestCase {
         // Then
         XCTAssertEqual(viewModel.currentQuestionIndex, 0, "Expected to move to the previous question")
     }
-    
-    func testUIReset() {
+
+    func testUIReset() async {
         // Given
         let viewModel = SurveyViewModel(surveyService: MockSurveyService())
+
+        // Wait for initial fetch
+        await viewModel.fetchQuestions()
+
         viewModel.moveToNextQuestion()
+        viewModel.currentAnswer = "Test"
+        await viewModel.submitAnswer()
 
         // When
         viewModel.reset()
@@ -105,6 +91,6 @@ class SurveyViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.currentQuestionIndex, 0, "Expected to reset to the first question")
         XCTAssertEqual(viewModel.successfulSubmissionCount, 0, "Expected successful submission count to be reset")
         XCTAssertFalse(viewModel.isCurrentQuestionSubmitted, "Expected current question to be marked as not submitted")
+        XCTAssertNil(viewModel.errorMessage, "Expected error message to be nil")
     }
-    
 }

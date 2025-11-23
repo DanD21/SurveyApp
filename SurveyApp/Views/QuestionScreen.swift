@@ -13,14 +13,22 @@ struct QuestionScreen: View {
     var body: some View {
         VStack {
             Spacer()
-            
+
             Text("Questions Submitted: \(viewModel.successfulSubmissionCount)")
                 .foregroundColor(.green)
                 .font(.title2)
                 .padding(.bottom)
-            
+
+            if let errorMessage = viewModel.errorMessage {
+                Text(errorMessage)
+                    .foregroundColor(.red)
+                    .font(.body)
+                    .padding()
+                    .multilineTextAlignment(.center)
+            }
+
             Spacer()
-            
+
             if let currentQuestion = viewModel.currentQuestion {
                 Text("Question \(currentQuestion.id) of \(viewModel.questions.count)")
                     .font(.headline)
@@ -43,7 +51,9 @@ struct QuestionScreen: View {
                     Spacer()
 
                     Button {
-                        viewModel.submitAnswer()
+                        Task {
+                            await viewModel.submitAnswer()
+                        }
                     } label: {
                         if viewModel.isCurrentQuestionSubmitted {
                             Text("Already submitted")

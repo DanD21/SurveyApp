@@ -6,15 +6,16 @@
 //
 
 import SwiftUI
-import Combine
 
-class SurveyViewModel: ObservableObject {
+@MainActor
+final class SurveyViewModel: ObservableObject {
     @Published var questions: [Question] = []
     @Published var currentQuestionIndex: Int = 0
     @Published var submitResult: SubmitResult?
     @Published var successfulSubmissionCount: Int = 0
     @Published var submissionStatus: [Int: Bool] = [:]
     @Published var answers: [Int: String] = [:]
+    @Published var errorMessage: String?
 
     var isFirstQuestion: Bool {
         currentQuestionIndex == 0
@@ -31,41 +32,35 @@ class SurveyViewModel: ObservableObject {
     var currentQuestion: Question? {
         questions.indices.contains(currentQuestionIndex) ? questions[currentQuestionIndex] : nil
     }
-    
+
     var isCurrentQuestionSubmitted: Bool {
         guard let currentQuestion = currentQuestion else { return false }
         return submissionStatus[currentQuestion.id] ?? false
     }
-    
+
     var currentAnswer: String {
         get { answers[currentQuestion?.id ?? 0] ?? "" }
         set { answers[currentQuestion?.id ?? 0] = newValue }
     }
 
-    private var cancellables: Set<AnyCancellable> = []
     private let surveyService: SurveyServiceProtocol
 
     init(surveyService: SurveyServiceProtocol) {
         self.surveyService = surveyService
-        fetchQuestions()
+        Task {
+            await fetchQuestions()
+        }
     }
 
-    func fetchQuestions() {
-        surveyService.fetchQuestions()
-            .receive(on: DispatchQueue.main)
-            .sink { completion in
-                switch completion {
-                case .finished:
-                    break
-                case .failure(let error):
-                    print("Error fetching questions: \(error.localizedDescription)")
-                }
-            } receiveValue: { [weak self] questions in
-                self?.questions = questions
-                print("Fetched questions: \(questions)")
-
-            }
-            .store(in: &cancellables)
+    func fetchQuestions() async {
+        do {
+            questions = try await surveyService.fetchQuestions()
+            errorMessage = nil
+            print("Fetched questions: \(questions)")
+        } catch {
+            errorMessage = "Error fetching questions: \(error.localizedDescription)"
+            print(errorMessage ?? "Unknown error")
+        }
     }
 
     func moveToNextQuestion() {
@@ -82,37 +77,39 @@ class SurveyViewModel: ObservableObject {
         }
     }
 
-    func submitAnswer() {
+    func submitAnswer() async {
         guard let currentQuestion = currentQuestion else { return }
 
-        surveyService.submitAnswer(questionId: currentQuestion.id, answer: currentAnswer)
-            .receive(on: DispatchQueue.main)
-            .sink { completion in
-                // Handle completion
-            } receiveValue: { [weak self] result in
-                guard let self = self else { return }
+        do {
+            let result = try await surveyService.submitAnswer(questionId: currentQuestion.id, answer: currentAnswer)
 
-                if result == .success {
-                    self.successfulSubmissionCount += 1
-                    self.submissionStatus[currentQuestion.id] = true
-                } else {
-                    self.submissionStatus[currentQuestion.id] = false
-                }
-                
-                self.submitResult = result
+            if result == .success {
+                successfulSubmissionCount += 1
+                submissionStatus[currentQuestion.id] = true
+            } else {
+                submissionStatus[currentQuestion.id] = false
             }
-            .store(in: &cancellables)
+
+            submitResult = result
+        } catch {
+            print("Error submitting answer: \(error.localizedDescription)")
+            submitResult = .failure
+            submissionStatus[currentQuestion.id] = false
+        }
     }
-    
+
     func retrySubmission() {
-        submitAnswer()
+        Task {
+            await submitAnswer()
+        }
     }
-    
+
     func reset() {
         successfulSubmissionCount = 0
         submissionStatus = [:]
         currentQuestionIndex = 0
         answers = [:]
         submitResult = nil
+        errorMessage = nil
     }
 }
